@@ -901,5 +901,440 @@ setInterval(updatePro,500);
 updatePro();
 })();
 </script>
+  <style>
+#importV6{
+background:#1C1C20;
+color:#EAC779;
+border:1px solid #EAC779;
+border-radius:16px;
+width:94%;
+max-width:700px;
+max-height:90dvh;
+padding:15px;
+overflow:auto;
+}
+#importV6::backdrop{background:#000b}
+#importV6 canvas{
+width:100%;
+max-height:42dvh;
+object-fit:contain;
+background:#111;
+}
+#importV6 input[type=range]{
+width:100%;
+accent-color:#EAC779;
+}
+#importV6 select{max-width:100%}
+#importLaunch{
+display:block;
+width:100%;
+max-width:500px;
+margin:15px auto;
+background:#242428;
+color:#EAC779;
+border:1px solid #EAC779;
+}
+</style>
+
+<script>
+(()=>{
+if(document.getElementById('importV6'))return;
+
+document.title='PhotoBooth PRO V6';
+document.querySelector('h1').textContent=
+'PHOTOBOOTH PRO V6';
+
+const launch=document.createElement('button');
+launch.id='importLaunch';
+launch.textContent='📁 IMPORT GAMBAR PELANGGAN';
+$('cameraPage').appendChild(launch);
+
+const dlg=document.createElement('dialog');
+dlg.id='importV6';
+dlg.innerHTML=`
+<h2>Import Gambar Pelanggan</h2>
+<input id="impFile" type="file" accept="image/*">
+<div class="row">
+<select id="impMode">
+<option value="L">Melintang 4R</option>
+<option value="P">Menegak 4R</option>
+</select>
+<select id="impFit">
+<option value="cover">Penuhi Bingkai</option>
+<option value="contain">Gambar Penuh</option>
+</select>
+</div>
+
+<select id="impTemplate"></select>
+
+<p><canvas id="impPreview"></canvas></p>
+
+<label>Zoom</label>
+<input id="impZoom" type="range"
+min="1" max="2.5" step=".05" value="1">
+
+<label>Kedudukan Kiri / Kanan</label>
+<input id="impX" type="range"
+min="-100" max="100" value="0">
+
+<label>Kedudukan Atas / Bawah</label>
+<input id="impY" type="range"
+min="-100" max="100" value="0">
+
+<div class="row">
+<button id="impRotate">↻ Pusing</button>
+<button id="impReset">Reset</button>
+</div>
+
+<label>
+<input id="impAuto" type="checkbox" checked>
+Auto Lighting
+</label>
+
+<p>Brightness</p>
+<input id="impLight" type="range"
+min="80" max="170" value="115">
+
+<p id="impStatus"></p>
+
+<div class="row">
+<button id="impSave">GUNA GAMBAR</button>
+<button id="impClose">Batal</button>
+</div>
+`;
+
+document.body.appendChild(dlg);
+
+let photo=null;
+let rotation=0;
+let saving=false;
+let previewToken=0;
+let loadToken=0;
+
+function msg(t){
+$('impStatus').textContent=t;
+}
+
+function reset(){
+rotation=0;
+$('impZoom').value=1;
+$('impX').value=0;
+$('impY').value=0;
+}
+
+function listTemplates(){
+const m=$('impMode').value;
+const q=$('impTemplate');
+
+q.replaceChildren(
+new Option('Tanpa Template','none')
+);
+
+const list=templates.filter(t=>t.mode===m);
+
+list.forEach(t=>{
+q.add(new Option(t.name,t.id));
+});
+
+const saved=pref('template_'+m,'');
+
+q.value=list.some(t=>t.id===saved)?
+saved:list[0]?.id||'none';
+
+preview();
+}
+
+launch.onclick=()=>{
+if(locked()||!ready)return;
+
+stopCamera();
+photo=null;
+reset();
+
+$('impFile').value='';
+$('impMode').value=mode;
+$('impSave').disabled=true;
+$('impPreview').width=600;
+$('impPreview').height=400;
+
+msg('Pilih gambar daripada Photo Library.');
+dlg.showModal();
+listTemplates();
+};
+
+$('impClose').onclick=()=>{
+if(!saving)dlg.close();
+};
+
+dlg.addEventListener('cancel',e=>{
+if(saving)e.preventDefault();
+});
+
+dlg.addEventListener('close',()=>{
+photo=null;
+loadToken++;
+previewToken++;
+$('impFile').value='';
+});
+
+async function loadImage(blob){
+const url=URL.createObjectURL(blob);
+try{
+const img=new Image();
+img.src=url;
+await img.decode();
+return img;
+}finally{
+URL.revokeObjectURL(url);
+}
+}
+
+$('impFile').onchange=async e=>{
+const file=e.target.files[0];
+if(!file)return;
+
+const token=++loadToken;
+$('impSave').disabled=true;
+
+try{
+const img=await loadImage(file);
+
+if(token!==loadToken)return;
+
+photo=img;
+reset();
+
+$('impMode').value=
+img.width>=img.height?'L':'P';
+
+listTemplates();
+
+$('impSave').disabled=false;
+msg('Gambar sedia. Laraskan kedudukan.');
+
+}catch(err){
+if(token!==loadToken)return;
+
+photo=null;
+msg('Gambar tidak dapat dibuka. Cuba JPG atau PNG.');
+}
+};
+
+function settings(){
+return{
+mode:$('impMode').value,
+fit:$('impFit').value,
+zoom:Number($('impZoom').value),
+x:Number($('impX').value)/100,
+y:Number($('impY').value)/100,
+angle:rotation,
+auto:$('impAuto').checked,
+light:Number($('impLight').value)/100,
+template:templates.find(t=>
+t.id===$('impTemplate').value)
+};
+}
+
+function autoGain(img){
+const c=document.createElement('canvas');
+c.width=40;
+c.height=40;
+
+const g=c.getContext('2d');
+g.drawImage(img,0,0,40,40);
+
+const d=g.getImageData(0,0,40,40).data;
+
+let sum=0;
+const values=[];
+
+for(let i=0;i<d.length;i+=4){
+const y=.2126*d[i]+
+.7152*d[i+1]+.0722*d[i+2];
+
+sum+=y;
+values.push(y);
+}
+
+values.sort((a,b)=>a-b);
+
+const avg=sum/values.length;
+const high=values[
+Math.floor(values.length*.9)
+];
+
+return Math.max(1,Math.min(
+1.7,
+120/Math.max(avg,1),
+245/Math.max(high,1)
+));
+}
+
+async function render(c,img,s,full){
+const l=s.mode==='L';
+
+c.width=full?(l?1800:1200):(l?600:400);
+c.height=full?(l?1200:1800):(l?400:600);
+
+const w=c.width;
+const h=c.height;
+const g=c.getContext('2d');
+
+g.fillStyle='#111';
+g.fillRect(0,0,w,h);
+
+const swap=s.angle%180!==0;
+const iw=swap?img.height:img.width;
+const ih=swap?img.width:img.height;
+
+const ratio=s.fit==='contain'?
+Math.min(w/iw,h/ih):
+Math.max(w/iw,h/ih);
+
+const scale=ratio*s.zoom;
+
+const dx=Math.max(0,(iw*scale-w)/2)*s.x;
+const dy=Math.max(0,(ih*scale-h)/2)*s.y;
+
+g.save();
+g.translate(w/2+dx,h/2+dy);
+g.rotate(s.angle*Math.PI/180);
+
+g.drawImage(
+img,
+-img.width*scale/2,
+-img.height*scale/2,
+img.width*scale,
+img.height*scale
+);
+
+g.restore();
+
+const gain=s.auto?autoGain(img):s.light;
+
+const pixels=g.getImageData(0,0,w,h);
+const d=pixels.data;
+
+for(let i=0;i<d.length;i+=4){
+d[i]*=gain;
+d[i+1]*=gain;
+d[i+2]*=gain;
+}
+
+g.putImageData(pixels,0,0);
+
+if(s.template){
+const overlay=await loadImage(s.template.blob);
+g.drawImage(overlay,0,0,w,h);
+}
+}
+
+async function preview(){
+const token=++previewToken;
+if(!photo)return;
+
+$('impLight').disabled=$('impAuto').checked;
+
+const temp=document.createElement('canvas');
+
+try{
+await render(temp,photo,settings(),false);
+
+if(token!==previewToken)return;
+
+const c=$('impPreview');
+c.width=temp.width;
+c.height=temp.height;
+c.getContext('2d').drawImage(temp,0,0);
+
+}catch(e){
+msg('Preview gagal: '+e.message);
+}
+}
+
+$('impMode').onchange=listTemplates;
+
+[
+'impFit','impTemplate','impZoom',
+'impX','impY','impAuto','impLight'
+].forEach(id=>{
+$(id).addEventListener('input',preview);
+});
+
+$('impRotate').onclick=()=>{
+rotation=(rotation+90)%360;
+preview();
+};
+
+$('impReset').onclick=()=>{
+reset();
+preview();
+};
+
+$('impSave').onclick=async()=>{
+if(!photo||saving||locked())return;
+
+saving=true;
+$('impSave').disabled=true;
+$('impClose').disabled=true;
+
+const controls=dlg.querySelectorAll(
+'input,select,#impRotate,#impReset'
+);
+
+controls.forEach(el=>el.disabled=true);
+
+try{
+const s=settings();
+const c=document.createElement('canvas');
+
+msg('Sedang menyediakan gambar 4R...');
+
+await render(c,photo,s,true);
+
+const blob=await new Promise(r=>
+c.toBlob(r,'image/jpeg',.95));
+
+if(!blob)throw Error('Gambar gagal disediakan');
+
+const record={
+id:crypto.randomUUID(),
+time:Date.now(),
+mode:s.mode,
+blob:blob,
+path:null
+};
+
+photos.unshift(record);
+
+let stored=true;
+
+try{
+await write('photos','put',record);
+}catch(e){
+stored=false;
+}
+
+dlg.close();
+renderGallery();
+showPhoto(record);
+
+status(stored?
+'Gambar pelanggan disimpan dalam galeri':
+'Storan gagal. Tekan Simpan JPG sekarang.');
+
+}catch(e){
+msg(e.message);
+}finally{
+saving=false;
+controls.forEach(el=>el.disabled=false);
+$('impLight').disabled=$('impAuto').checked;
+$('impSave').disabled=!photo;
+$('impClose').disabled=false;
+}
+};
+
+})();
+</script>
 </body>
 </html>
