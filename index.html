@@ -661,5 +661,245 @@ status('Upload / QR gagal: '+e.message+'. Gambar masih boleh disimpan.');
 }
 init();
 </script>
+  <style>
+:root{
+--gold:#EAC779;
+--dark:#0D0D0F;
+--panel:#1C1C20;
+}
+body{
+background:var(--dark);
+color:var(--gold);
+padding-top:calc(8px + env(safe-area-inset-top));
+}
+header{
+padding:15px 8px;
+border-bottom:1px solid #665333;
+}
+header h1{
+font-size:23px;
+letter-spacing:1.5px;
+}
+small{color:#C4B89E}
+.panel{
+background:var(--panel);
+border:1px solid #463B29;
+border-radius:16px;
+}
+button,select{
+border-radius:12px;
+}
+button.secondary{
+background:#252529;
+border:1px solid #665333;
+color:var(--gold);
+}
+.stage{
+width:100%;
+max-width:min(1400px,100dvh);
+border:1px solid #C8A45C;
+border-radius:14px;
+box-shadow:0 5px 25px #000;
+}
+.stage.portrait{
+max-width:min(100%,45dvh);
+}
+#shoot{
+width:85px;
+height:85px;
+background:linear-gradient(145deg,#FFE4A1,#BD913D);
+border:5px solid #67502B;
+box-shadow:0 0 0 3px #EAC779;
+font-size:32px;
+}
+#cameraOptions select{
+background:#242428;
+color:var(--gold);
+border:1px solid #665333;
+}
+nav{
+background:#141416;
+border-top:1px solid #665333;
+}
+nav button{
+min-width:0;
+flex:1;
+font-size:12px;
+padding:10px 4px;
+}
+.proStatus{
+display:flex;
+justify-content:space-between;
+align-items:center;
+font-size:12px;
+padding:10px 5px;
+}
+.proControls{
+display:flex;
+justify-content:space-around;
+align-items:center;
+gap:10px;
+margin:18px 0;
+}
+.proControls button:not(#shoot){
+background:#252529;
+color:var(--gold);
+font-size:12px;
+padding:14px 10px;
+}
+#proStart{
+position:absolute;
+z-index:3;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+background:#EAC779;
+color:#111;
+}
+.proZoom{
+display:flex;
+justify-content:center;
+align-items:center;
+gap:8px;
+margin:12px 0;
+}
+.proZoom button{
+background:#252529;
+color:var(--gold);
+padding:9px 16px;
+border:1px solid #665333;
+}
+.focus .stage{
+max-width:min(100%,120dvh);
+}
+.focus .stage.portrait{
+max-width:48dvh;
+}
+@media screen and (orientation:landscape)
+and (max-height:600px){
+#cameraPage:not([hidden]){
+display:grid;
+grid-template-columns:minmax(0,2fr) minmax(0,1fr);
+gap:8px;
+align-items:center;
+}
+#cameraOptions{grid-column:2}
+#stage{
+grid-column:1;
+grid-row:1/5;
+max-width:min(100%,110dvh);
+}
+#cameraPage>.proControls,
+#cameraPage>.proStatus,
+#cameraPage>.proZoom{
+grid-column:2;
+}
+}
+</style>
+
+<script>
+(()=>{
+document.title='PhotoBooth PRO V5';
+document.querySelector('h1').textContent='PHOTOBOOTH PRO V5';
+document.querySelector('header small').textContent=
+'NICHICON • ANNUAL DINNER 2026';
+
+const main=$('cameraPage');
+const stage=$('stage');
+
+const startBtn=document.querySelector(
+'button[onclick="startCamera()"]');
+const flipBtn=document.querySelector(
+'button[onclick="flipCamera()"]');
+const fullBtn=document.querySelector(
+'button[onclick="focusMode()"]');
+
+const oldRow1=startBtn.parentElement;
+const oldRow2=$('shoot').parentElement;
+
+startBtn.id='proStart';
+startBtn.textContent='📷 BUKA KAMERA';
+stage.appendChild(startBtn);
+
+const controls=document.createElement('div');
+controls.className='proControls';
+
+flipBtn.textContent='🔄 Tukar Kamera';
+fullBtn.textContent='⛶ Full Screen';
+
+controls.append(flipBtn,$('shoot'),fullBtn);
+oldRow1.remove();
+oldRow2.remove();
+
+const info=document.createElement('div');
+info.className='proStatus';
+info.innerHTML=
+'<span id="proCameraStatus">○ Kamera belum buka</span>'+
+'<span id="proLightStatus">Lighting</span>';
+
+main.appendChild(info);
+main.appendChild(controls);
+
+const zoomBar=document.createElement('div');
+zoomBar.className='proZoom';
+zoomBar.innerHTML=
+'<button id="zoomOut">−</button>'+
+'<span id="zoomValue">1.0x</span>'+
+'<button id="zoomIn">+</button>';
+main.appendChild(zoomBar);
+
+let zoom=1;
+function setZoom(z){
+zoom=Math.max(1,Math.min(2,z));
+v.style.scale=String(zoom);
+$('zoomValue').textContent=zoom.toFixed(1)+'x';
+}
+$('zoomOut').onclick=()=>{
+if(!locked())setZoom(zoom-.1);
+};
+$('zoomIn').onclick=()=>{
+if(!locked())setZoom(zoom+.1);
+};
+
+const draw=ctx.drawImage.bind(ctx);
+ctx.drawImage=function(...a){
+if(a[0]===v&&a.length===5){
+a[1]=(a[1]-canvas.width/2)*zoom+canvas.width/2;
+a[2]=(a[2]-canvas.height/2)*zoom+canvas.height/2;
+a[3]*=zoom;
+a[4]*=zoom;
+}
+return draw(...a);
+};
+
+const nav=document.querySelector('nav');
+const templateBtn=document.createElement('button');
+templateBtn.textContent='▧ Template';
+templateBtn.onclick=()=>{
+if(locked())return;
+page('settings');
+$('templates').parentElement.scrollIntoView({
+behavior:'smooth'
+});
+};
+nav.insertBefore(templateBtn,nav.children[1]);
+
+function updatePro(){
+const live=!!(stream&&stream.active&&v.videoWidth);
+startBtn.hidden=live;
+$('proCameraStatus').textContent=
+live?'● Kamera Sedia':'○ Kamera belum buka';
+$('proCameraStatus').style.color=
+live?'#64D991':'#EAC779';
+
+const light=$('autoLight');
+$('proLightStatus').textContent=
+light?(light.checked?'☀ Auto Lighting':'☀ Manual Lighting'):
+'Lighting Standard';
+}
+setInterval(updatePro,500);
+updatePro();
+})();
+</script>
 </body>
 </html>
