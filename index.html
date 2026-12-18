@@ -1,51 +1,115 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ms">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="referrer" content="no-referrer">
-<title>PhotoBooth 4R V2</title>
+<title>PhotoBooth 4R V3</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:8px;background:#210d14;color:#ffda80;font-family:Arial;text-align:center}
-h1{font-size:24px;margin:10px}
-button,select{border:0;border-radius:9px;padding:12px;margin:4px;background:#ffda80;color:#321019;font-size:15px;font-weight:bold}
-input{max-width:100%;padding:10px;margin:4px}
-button:disabled{opacity:.5}
-.panel{background:#35151e;padding:12px;border-radius:12px;margin:10px auto;max-width:950px}
-.stage{--ratio:1.5;position:relative;width:100%;max-width:min(1000px,calc(65dvh * var(--ratio)));aspect-ratio:3/2;margin:auto;background:#111;overflow:hidden;border-radius:8px}
-.stage.portrait{--ratio:.666667;aspect-ratio:2/3}
-video,#frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+body{margin:0;background:#190d12;color:#ffda80;font:15px Arial,sans-serif;padding:12px 10px calc(90px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px}
+h1{font-size:20px;margin:0}
+h2{font-size:19px}
+small{color:#d5bda3}
+button,select,input{font:inherit}
+button,select{border:0;border-radius:10px;background:#ffda80;color:#301019;padding:12px;font-weight:bold}
+button.secondary{background:#40232d;color:#ffda80}
+button.danger{background:#852d38;color:white}
+button:disabled{opacity:.45}
+input{padding:12px;max-width:100%;border-radius:8px;border:1px solid #72515b}
+input[type=email],input[type=password]{width:100%;margin:5px 0}
+.panel{background:#301820;border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.stage{position:relative;aspect-ratio:3/2;width:100%;max-width:min(1200px,78dvh);margin:12px auto;background:#111;overflow:hidden;border-radius:8px}
+.stage.portrait{aspect-ratio:2/3;max-width:40dvh}
+video,#frame{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover}
 #frame{object-fit:fill;pointer-events:none}
-#count{position:absolute;inset:0;display:grid;place-items:center;font-size:100px;font-weight:bold;color:white;text-shadow:0 2px 10px black;pointer-events:none}
-#result{width:100%;max-width:700px}
-#qr{background:white;padding:16px;width:fit-content;max-width:100%;margin:12px auto}
+#count{position:absolute;inset:0;display:grid;place-items:center;color:white;font-size:100px;font-weight:bold;text-shadow:0 2px 12px black;pointer-events:none}
+#shoot{border-radius:50%;width:78px;height:78px;font-size:30px;border:5px solid #99763b}
+nav{position:fixed;bottom:0;left:0;right:0;background:#301820;display:flex;justify-content:space-around;padding:10px 6px calc(10px + env(safe-area-inset-bottom));z-index:5}
+nav button{background:transparent;color:#ffda80;min-width:90px}
+#result{display:block;width:100%;max-width:850px;margin:auto}
+#templates,#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:#40232d;border-radius:8px;padding:5px;overflow:hidden;text-align:center}
+.tile img{display:block;width:100%;aspect-ratio:3/2;object-fit:contain;background:#111}
+.tile button{width:100%;margin-top:5px;padding:8px;font-size:12px}
+#qr{background:white;padding:14px;width:fit-content;max-width:100%;margin:15px auto}
 #qr img,#qr canvas{max-width:100%;height:auto}
-#gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#gallery img{width:100%;border-radius:6px}
-#gallery button{padding:4px;margin:0}
 a{color:#ffda80}
+#status{text-align:center;min-height:20px;color:#ffda80}
 [hidden]{display:none!important}
-.focus #head,.focus #setup,.focus #account,.focus #galleryBox{display:none}
-.focus .stage{max-width:min(1200px,calc(80dvh * var(--ratio)))}
+.focus header,.focus nav,.focus #cameraOptions{display:none}
+.focus .stage{max-width:min(1400px,110dvh)}
+.focus .stage.portrait{max-width:48dvh}
+#printImage{display:none}
 @media print{
 body{padding:0;background:white}
 body>*{display:none!important}
-#result{display:block!important;max-width:none;margin:0}
+#printImage{display:block!important;margin:0}
 }
 </style>
 <style id="paper">@page{size:6in 4in;margin:0}</style>
 </head>
 <body>
-<header id="head">
-<h1>PHOTOBOOTH 4R V2</h1>
-<p>NICHICON ANNUAL DINNER 2026</p>
+<header>
+<div>
+<h1>PHOTOBOOTH 4R V3</h1>
+<small>NIC HICON ANNUAL DINNER 2026</small>
+</div>
+<small id="online">Offline</small>
 </header>
 
-<div id="account" class="panel">
+<main id="cameraPage">
+<div id="cameraOptions">
+<div class="row">
+<select id="mode">
+<option value="L">Melintang 4R</option>
+<option value="P">Menegak 4R</option>
+</select>
+<select id="timer">
+<option value="3">3 Saat</option>
+<option value="5">5 Saat</option>
+<option value="10">10 Saat</option>
+</select>
+</div>
+<div class="row">
+<select id="quickTemplate"></select>
+<button class="secondary" onclick="page('settings')">+ Template</button>
+</div>
+</div>
+
+<div class="stage" id="stage">
+<video id="video" autoplay muted playsinline></video>
+<img id="frame" hidden>
+<div id="count"></div>
+</div>
+
+<div class="row">
+<button onclick="startCamera()">Buka Kamera</button>
+<button onclick="flipCamera()">Tukar Kamera</button>
+</div>
+<div class="row">
+<button id="shoot" onclick="capture()">📸</button>
+<button onclick="focusMode()">Full Screen</button>
+</div>
+</main>
+
+<section id="galleryPage" hidden>
+<h2>Galeri Gambar</h2>
+<p id="total"></p>
+<button class="danger" onclick="deleteAll()">Padam Semua Local</button>
+<p>Gambar cloud tidak dipadam.</p>
+<div id="gallery"></div>
+</section>
+
+<section id="settingsPage" hidden>
+<div class="panel">
+<h2>Login Operator</h2>
 <div id="loginBox">
 <input id="email" type="email" placeholder="Email operator">
 <input id="password" type="password" placeholder="Password operator">
@@ -55,121 +119,153 @@ body>*{display:none!important}
 <button id="logoutBtn" onclick="logout()" hidden>Logout</button>
 </div>
 
-<div id="setup" class="panel">
-<select id="mode" onchange="changeMode()">
-<option value="L">4R Melintang</option>
-<option value="P">4R Menegak</option>
-</select>
-<select id="timer">
-<option value="3">3 Saat</option>
-<option value="5">5 Saat</option>
-<option value="10">10 Saat</option>
-</select>
-<p>Pilih Template PNG</p>
-<input id="template" type="file" accept="image/png">
-<p id="templateStatus">Belum pilih template</p>
-<label><input type="checkbox" id="autoUpload"> Auto upload selepas ambil gambar</label>
+<div class="panel">
+<h2>Template Saya</h2>
+<p>Tambah PNG menegak atau melintang.</p>
+<input id="file" type="file" accept="image/png" multiple>
+<div id="templates"></div>
 </div>
 
-<div class="stage" id="stage">
-<video id="video" autoplay playsinline muted></video>
-<img id="frame" hidden>
-<div id="count"></div>
+<div class="panel">
+<h2>Tetapan QR</h2>
+<label>
+<input type="checkbox" id="autoUpload">
+Auto upload gambar ke Supabase
+</label>
+<p>Pastikan pelanggan bersetuju sebelum upload.</p>
+<p>QR sah selama 24 jam.</p>
 </div>
-
-<div>
-<button onclick="start()">Buka Kamera</button>
-<button onclick="flip()">Tukar Kamera</button>
-<button onclick="focusMode()">Full Screen</button>
-<br>
-<button id="shoot" onclick="capture()">📸 AMBIL GAMBAR</button>
-</div>
+</section>
 
 <p id="status" role="status"></p>
 
-<canvas id="canvas" hidden></canvas>
-<img id="result" hidden>
-
-<div id="actions" hidden>
-<button onclick="save()">Simpan JPG</button>
+<section id="resultBox" class="panel" hidden>
+<h2>Gambar Siap</h2>
+<img id="result">
+<div class="row">
+<button onclick="savePhoto()">Simpan JPG</button>
 <button onclick="sharePhoto()">Kongsi</button>
 <button onclick="printPhoto()">Cetak 4R</button>
-<button id="uploadBtn" onclick="upload()">Upload & QR</button>
+<button onclick="uploadPhoto()">Upload & QR</button>
 </div>
-
-<section id="qrBox" class="panel" hidden>
+<div id="qrBox" hidden>
 <h2>SCAN UNTUK GAMBAR</h2>
 <div id="qr"></div>
 <p>Pautan sah 24 jam</p>
 <a id="photoLink" target="_blank" rel="noopener noreferrer">Buka gambar</a>
+</div>
+<button class="secondary" onclick="nextPhoto()">Gambar Seterusnya</button>
 </section>
 
-<section id="galleryBox" class="panel">
-<h2>GALERI</h2>
-<p id="total">0 gambar</p>
-<div id="gallery"></div>
-</section>
+<nav>
+<button onclick="page('camera')">📷 Kamera</button>
+<button onclick="page('gallery')">🖼 Galeri</button>
+<button onclick="page('settings')">⚙ Tetapan</button>
+</nav>
+
+<img id="printImage">
 
 <script>
-const URL_SB='https://nskycaobjlklubpqmajz.supabase.co';
-const KEY='sb_publishable_q4Gqw7nKuGdIAijnznuc_g_ddWFF5Sd';
+const SB_URL='https://nskycaobjlklubpqmajz.supabase.co';
+const SB_KEY='sb_publishable_q4Gqw7nKuGdIAijnznuc_g_ddWFF5Sd';
 const BUCKET='Photobooth';
-
 const sb=window.supabase?
-window.supabase.createClient(URL_SB,KEY):null;
+window.supabase.createClient(SB_URL,SB_KEY):null;
 
 const $=id=>document.getElementById(id);
-const v=$('video'),f=$('frame'),c=$('canvas');
-const ctx=c.getContext('2d');
-let front=true,stream,busy=false,uploading=false;
-let mode='L',current=null,records=[];
-let templates={L:null,P:null};
-let resultURL=null;
-let db=null;
+const v=$('video');
+const frame=$('frame');
+const canvas=document.createElement('canvas');
+const ctx=canvas.getContext('2d');
 
-function status(t){
-$('status').textContent=t;
+let db,stream,current;
+let front=true,busy=false,opening=false,uploading=false,ready=false;
+let photos=[],templates=[];
+let frameURL=null,resultURL=null;
+let mode='L',activeTemplate=null;
+
+function status(t){$('status').textContent=t;}
+function locked(){return busy||opening||uploading;}
+function pref(k,d){
+try{return localStorage.getItem('pb3_'+k)||d;}
+catch(e){return d;}
+}
+function setPref(k,v){
+try{localStorage.setItem('pb3_'+k,v);}catch(e){}
 }
 
-function initDB(){
-return new Promise((resolve,reject)=>{
-const req=indexedDB.open('Photobooth4R_V2',1);
-req.onupgradeneeded=()=>{
-req.result.createObjectStore('photos',{keyPath:'id'});
+function openDB(){
+return new Promise((ok,fail)=>{
+const r=indexedDB.open('Photobooth4R_V2',2);
+r.onupgradeneeded=()=>{
+const d=r.result;
+if(!d.objectStoreNames.contains('photos'))
+d.createObjectStore('photos',{keyPath:'id'});
+if(!d.objectStoreNames.contains('templates'))
+d.createObjectStore('templates',{keyPath:'id'});
 };
-req.onsuccess=()=>resolve(req.result);
-req.onerror=()=>reject(req.error);
+r.onsuccess=()=>ok(r.result);
+r.onerror=()=>fail(r.error);
+r.onblocked=()=>status('Tutup tab Photobooth lama dahulu.');
 });
 }
 
-function store(record){
-return new Promise((resolve,reject)=>{
-if(!db)return reject(Error('Storan setempat tidak tersedia'));
-const tx=db.transaction('photos','readwrite');
-tx.objectStore('photos').put(record);
-tx.oncomplete=()=>resolve();
-tx.onerror=()=>reject(tx.error);
-tx.onabort=()=>reject(tx.error);
+function readAll(table){
+return new Promise((ok,fail)=>{
+const r=db.transaction(table).objectStore(table).getAll();
+r.onsuccess=()=>ok(r.result);
+r.onerror=()=>fail(r.error);
 });
 }
 
-async function initGallery(){
+function write(table,method,value){
+return new Promise((ok,fail)=>{
+if(!db)return fail(Error('Storan tidak tersedia'));
+const t=db.transaction(table,'readwrite');
+const s=t.objectStore(table);
+if(method==='clear')s.clear();
+else s[method](value);
+t.oncomplete=()=>ok();
+t.onerror=()=>fail(t.error);
+t.onabort=()=>fail(t.error);
+});
+}
+
+async function init(){
 try{
-db=await initDB();
-records=await new Promise((resolve,reject)=>{
-const req=db.transaction('photos').objectStore('photos').getAll();
-req.onsuccess=()=>resolve(req.result);
-req.onerror=()=>reject(req.error);
-});
-records.sort((a,b)=>b.time-a.time);
+db=await openDB();
+photos=await readAll('photos');
+templates=await readAll('templates');
+photos.sort((a,b)=>b.time-a.time);
+mode=pref('mode','L')==='P'?'P':'L';
+$('mode').value=mode;
+$('timer').value=pref('timer','3');
+renderTemplates();
 renderGallery();
+changeMode();
 }catch(e){
-status('Galeri setempat gagal dibuka. Simpan JPG secara manual.');
+status('Storan gagal dibuka. Simpan JPG secara manual.');
+}finally{ready=true;}
 }
+
+function page(p){
+if(locked())return;
+document.body.classList.remove('focus');
+['camera','gallery','settings'].forEach(n=>{
+$(n+'Page').hidden=n!==p;
+});
+$('resultBox').hidden=true;
+if(p!=='camera')stopCamera();
+window.scrollTo(0,0);
+}
+
+function focusMode(){
+document.body.classList.toggle('focus');
+window.scrollTo(0,0);
 }
 
 async function login(){
-if(!sb)return status('Supabase tidak dapat dimuatkan.');
+if(!sb)return status('Sambungan Supabase tiada.');
 try{
 const {error}=await sb.auth.signInWithPassword({
 email:$('email').value.trim(),
@@ -178,199 +274,321 @@ password:$('password').value
 $('password').value='';
 if(error)throw error;
 status('Login berjaya');
-}catch(e){status('Login gagal: '+e.message);}
+}catch(e){status(e.message);}
 }
 
 async function logout(){
-if(!sb)return;
+if(locked()||!sb)return;
 const {error}=await sb.auth.signOut();
 if(error)return status(error.message);
 $('qrBox').hidden=true;
-status('Sudah logout');
+$('qr').replaceChildren();
+$('photoLink').removeAttribute('href');
+status('Logout berjaya');
 }
 
-if(sb){
-sb.auth.onAuthStateChange((event,session)=>{
-$('loginBox').hidden=!!session;
-$('logoutBtn').hidden=!session;
+if(sb)sb.auth.onAuthStateChange((event,session)=>{
+$('online').textContent=session?'● Online':'Offline';
 $('loginStatus').textContent=session?
 'Operator online':'Belum login';
+$('loginBox').hidden=!!session;
+$('logoutBtn').hidden=!session;
 });
-}
 
-$('template').onchange=async e=>{
-if(!e.target.files[0]||busy)return;
-const m=mode;
-const img=new Image();
-const url=URL.createObjectURL(e.target.files[0]);
-try{
-img.src=url;
-await img.decode();
-const target=m==='L'?1.5:2/3;
-if(Math.abs(img.width/img.height-target)>0.04)
-throw Error('Template tidak sepadan dengan orientasi');
-if(templates[m])URL.revokeObjectURL(templates[m]);
-templates[m]=url;
-showTemplate();
-}catch(err){
-URL.revokeObjectURL(url);
-status(err.message);
-}
-};
-
-function showTemplate(){
-f.hidden=!templates[mode];
-if(templates[mode])f.src=templates[mode];
-else f.removeAttribute('src');
-$('templateStatus').textContent=templates[mode]?
-'Template sudah dipilih':'Pilih template untuk orientasi ini';
-}
-
-function changeMode(){
-if(busy){$('mode').value=mode;return;}
-mode=$('mode').value;
-$('stage').classList.toggle('portrait',mode==='P');
-$('template').value='';
-showTemplate();
-}
-
-function focusMode(){
-document.body.classList.toggle('focus');
-window.scrollTo(0,0);
-}
-
-async function start(){
-if(busy)return;
-try{
+function stopCamera(){
 if(stream)stream.getTracks().forEach(t=>t.stop());
+stream=null;
+v.srcObject=null;
+}
+
+async function startCamera(){
+if(locked())return;
+opening=true;
+try{
+stopCamera();
+await new Promise(r=>setTimeout(r,350));
+if(!navigator.mediaDevices)
+throw Error('Buka aplikasi melalui HTTPS dalam Safari');
 stream=await navigator.mediaDevices.getUserMedia({
 audio:false,
-video:{
-facingMode:front?'user':'environment',
-width:{ideal:1920},
-height:{ideal:1080}
-}
+video:{facingMode:{ideal:front?'user':'environment'}}
 });
+if(document.hidden){
+stopCamera();
+return;
+}
 v.srcObject=stream;
+const track=stream.getVideoTracks()[0];
+const facing=track.getSettings().facingMode;
+if(facing)front=facing==='user';
 v.style.transform=front?'scaleX(-1)':'none';
 await v.play();
 status('Kamera sedia');
 }catch(e){
-status('Kamera gagal. Semak permission Safari.');
-}
+stopCamera();
+status('Kamera gagal: '+e.name+'. '+e.message);
+}finally{opening=false;}
 }
 
-function flip(){
-if(busy)return;
+function flipCamera(){
+if(locked())return;
 front=!front;
-start();
+startCamera();
 }
+
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden)stopCamera();
+});
+
+$('file').onchange=async e=>{
+if(!ready||locked())return;
+for(const file of Array.from(e.target.files)){
+const url=URL.createObjectURL(file);
+try{
+if(file.type!=='image/png')
+throw Error('Gunakan fail PNG');
+const img=new Image();
+img.src=url;
+await img.decode();
+const ratio=img.width/img.height;
+const m=ratio>1?'L':'P';
+const target=m==='L'?1.5:2/3;
+if(Math.abs(ratio-target)>.05)
+throw Error('Template mesti saiz 4R');
+const rec={
+id:crypto.randomUUID(),
+name:file.name,
+mode:m,
+blob:file
+};
+await write('templates','put',rec);
+templates.push(rec);
+setPref('template_'+m,rec.id);
+status('Template berjaya disimpan');
+}catch(err){status(err.message);}
+finally{URL.revokeObjectURL(url);}
+}
+e.target.value='';
+renderTemplates();
+changeMode();
+};
+
+function renderTemplates(){
+const g=$('templates');
+g.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));
+g.replaceChildren();
+templates.forEach(t=>{
+const box=document.createElement('div');
+box.className='tile';
+const img=document.createElement('img');
+img.src=URL.createObjectURL(t.blob);
+const name=document.createElement('small');
+name.textContent=t.mode==='L'?'Melintang':'Menegak';
+const use=document.createElement('button');
+use.textContent='Guna';
+use.onclick=()=>{
+if(locked())return;
+mode=t.mode;
+$('mode').value=mode;
+setPref('template_'+mode,t.id);
+changeMode();
+page('camera');
+};
+const del=document.createElement('button');
+del.className='danger';
+del.textContent='Padam';
+del.onclick=async()=>{
+if(locked()||!confirm('Padam template ini?'))return;
+try{
+await write('templates','delete',t.id);
+templates=templates.filter(x=>x.id!==t.id);
+renderTemplates();
+changeMode();
+}catch(e){status(e.message);}
+};
+box.append(img,name,use,del);
+g.appendChild(box);
+});
+}
+
+function changeMode(){
+if(locked())return;
+mode=$('mode').value;
+setPref('mode',mode);
+$('stage').classList.toggle('portrait',mode==='P');
+const list=templates.filter(t=>t.mode===mode);
+const q=$('quickTemplate');
+q.replaceChildren(new Option('Tanpa template','none'));
+list.forEach(t=>q.add(new Option(t.name,t.id)));
+const saved=pref('template_'+mode,'');
+q.value=list.some(t=>t.id===saved)?saved:
+saved==='none'?'none':list[0]?.id||'none';
+selectTemplate();
+}
+
+function selectTemplate(){
+if(locked())return;
+const id=$('quickTemplate').value;
+setPref('template_'+mode,id);
+activeTemplate=templates.find(t=>t.id===id)||null;
+if(frameURL)URL.revokeObjectURL(frameURL);
+frameURL=null;
+frame.hidden=!activeTemplate;
+if(activeTemplate){
+frameURL=URL.createObjectURL(activeTemplate.blob);
+frame.src=frameURL;
+}else frame.removeAttribute('src');
+}
+
+$('mode').onchange=()=>{
+if(locked()){$('mode').value=mode;return;}
+changeMode();
+};
+$('quickTemplate').onchange=selectTemplate;
+$('timer').onchange=()=>setPref('timer',$('timer').value);
 
 async function capture(){
-if(busy||uploading)return;
-if(!v.videoWidth)return status('Buka kamera dahulu');
-if(!templates[mode]||!f.naturalWidth)
-return status('Pilih template dahulu');
-
+if(!ready||locked())return;
+if(!stream||!stream.active||!v.videoWidth)
+return status('Buka kamera dahulu');
 busy=true;
 $('shoot').disabled=true;
 $('mode').disabled=true;
-$('template').disabled=true;
+$('quickTemplate').disabled=true;
 try{
 const m=mode;
+const t=activeTemplate;
 const mirror=front;
-const frame=new Image();
-frame.src=templates[m];
-await frame.decode();
-
+let overlay=null,overlayURL=null;
+try{
+if(t){
+overlay=new Image();
+overlayURL=URL.createObjectURL(t.blob);
+overlay.src=overlayURL;
+await overlay.decode();
+}
 for(let i=Number($('timer').value);i>0;i--){
 $('count').textContent=i;
 await new Promise(r=>setTimeout(r,1000));
 }
 $('count').textContent='';
-
-c.width=m==='L'?1800:1200;
-c.height=m==='L'?1200:1800;
-const w=c.width,h=c.height;
+if(!stream||!stream.active||!v.videoWidth)
+throw Error('Kamera terputus. Buka kamera semula.');
+canvas.width=m==='L'?1800:1200;
+canvas.height=m==='L'?1200:1800;
+const w=canvas.width,h=canvas.height;
 const s=Math.max(w/v.videoWidth,h/v.videoHeight);
 const vw=v.videoWidth*s,vh=v.videoHeight*s;
-
 ctx.save();
 if(mirror){ctx.translate(w,0);ctx.scale(-1,1);}
 ctx.drawImage(v,(w-vw)/2,(h-vh)/2,vw,vh);
 ctx.restore();
-ctx.drawImage(frame,0,0,w,h);
+if(overlay)ctx.drawImage(overlay,0,0,w,h);
+}finally{
+if(overlayURL)URL.revokeObjectURL(overlayURL);
+}
 
-const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95));
+const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.95));
 if(!blob)throw Error('Gambar gagal');
-
-const record={
+const rec={
 id:crypto.randomUUID(),
 time:Date.now(),
 mode:m,
-blob:blob,
+blob,
 path:null
 };
-records.unshift(record);
-showPhoto(record);
+photos.unshift(rec);
+showPhoto(rec);
 renderGallery();
 try{
-await store(record);
-status('Gambar siap dan disimpan dalam galeri app');
+await write('photos','put',rec);
+status('Gambar disimpan dalam galeri');
 }catch(e){
-status('Gambar siap. Tekan Simpan JPG untuk backup.');
+status('Galeri gagal menyimpan. Simpan JPG sekarang.');
 }
-
-if($('autoUpload').checked)await upload();
+if($('autoUpload').checked)await uploadPhoto();
 }catch(e){status(e.message);}
 finally{
 busy=false;
 $('shoot').disabled=false;
 $('mode').disabled=false;
-$('template').disabled=false;
+$('quickTemplate').disabled=false;
 $('count').textContent='';
 }
 }
 
-function showPhoto(record){
-current=record;
+function showPhoto(p){
+current=p;
 if(resultURL)URL.revokeObjectURL(resultURL);
-resultURL=URL.createObjectURL(record.blob);
+resultURL=URL.createObjectURL(p.blob);
 $('result').src=resultURL;
-$('result').hidden=false;
-$('actions').hidden=false;
+$('resultBox').hidden=false;
 $('qrBox').hidden=true;
-$('photoLink').removeAttribute('href');
 $('qr').replaceChildren();
+$('photoLink').removeAttribute('href');
+$('resultBox').scrollIntoView({behavior:'smooth'});
+}
+
+function nextPhoto(){
+if(locked())return;
+$('resultBox').hidden=true;
+page('camera');
+window.scrollTo(0,0);
 }
 
 function renderGallery(){
 const g=$('gallery');
 g.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));
 g.replaceChildren();
-$('total').textContent=records.length+' gambar';
-records.slice(0,60).forEach(record=>{
-const b=document.createElement('button');
-const i=document.createElement('img');
-i.src=URL.createObjectURL(record.blob);
-i.loading='lazy';
-b.appendChild(i);
-b.onclick=()=>{
-if(busy||uploading)return;
-showPhoto(record);
-$('result').scrollIntoView({behavior:'smooth'});
+$('total').textContent=photos.length+' gambar';
+photos.forEach(p=>{
+const box=document.createElement('div');
+box.className='tile';
+const img=document.createElement('img');
+img.src=URL.createObjectURL(p.blob);
+img.loading='lazy';
+img.onclick=()=>{if(!locked())showPhoto(p);};
+const del=document.createElement('button');
+del.className='danger';
+del.textContent='Padam';
+del.onclick=async()=>{
+if(locked()||!confirm('Padam gambar local ini?'))return;
+try{
+await write('photos','delete',p.id);
+photos=photos.filter(x=>x.id!==p.id);
+if(current?.id===p.id){
+current=null;
+$('resultBox').hidden=true;
+}
+renderGallery();
+}catch(e){status(e.message);}
 };
-g.appendChild(b);
+box.append(img,del);
+g.appendChild(box);
 });
 }
 
-function save(){
+async function deleteAll(){
+if(locked()||!confirm('Padam semua gambar local? Pastikan backup sudah dibuat.'))return;
+if(!confirm('Sahkan pemadaman '+photos.length+' gambar?'))return;
+try{
+await write('photos','clear');
+photos=[];
+current=null;
+$('resultBox').hidden=true;
+renderGallery();
+status('Galeri local dikosongkan');
+}catch(e){status(e.message);}
+}
+
+function savePhoto(){
 if(!current)return;
 const a=document.createElement('a');
-a.href=URL.createObjectURL(current.blob);
+const url=URL.createObjectURL(current.blob);
+a.href=url;
 a.download='Nichicon-'+current.time+'.jpg';
 a.click();
-setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
 async function sharePhoto(){
@@ -380,84 +598,68 @@ const file=new File([current.blob],
 try{
 if(navigator.canShare&&navigator.canShare({files:[file]}))
 await navigator.share({files:[file]});
-else save();
+else savePhoto();
 }catch(e){
 if(e.name!=='AbortError')status(e.message);
 }
 }
 
-function printPhoto(){
+async function printPhoto(){
 if(!current)return;
-const size=current.mode==='L'?'6in 4in':'4in 6in';
-$('paper').textContent='@page{size:'+size+';margin:0}'+
-'@media print{#result{width:'+
-(current.mode==='L'?'6in;height:4in':'4in;height:6in')+'}}';
+const p=$('printImage');
+p.src=resultURL;
+await p.decode();
+const landscape=current.mode==='L';
+$('paper').textContent='@page{size:'+
+(landscape?'6in 4in':'4in 6in')+
+';margin:0}@media print{#printImage{width:'+
+(landscape?'6in;height:4in':'4in;height:6in')+'}}';
 window.print();
 }
 
-async function upload(){
+async function uploadPhoto(){
 if(!current||uploading)return;
-if(!sb)return status('Sambungan Supabase tidak tersedia');
-const record=current;
+if(!sb)return status('Supabase tidak tersedia');
+if(!busy&&!confirm('Upload gambar dan jana pautan pelanggan 24 jam?'))return;
 uploading=true;
-$('uploadBtn').disabled=true;
-$('shoot').disabled=true;
+const p=current;
 $('qrBox').hidden=true;
 try{
 const {data,error}=await sb.auth.getUser();
-if(error||!data.user)throw Error('Login operator dahulu');
-
-const uid=data.user.id;
-const folder=uid+'/';
-if(!record.path||!record.path.startsWith(folder)){
-const path=folder+crypto.randomUUID()+'.jpg';
-status('Sedang upload gambar...');
+if(error||!data.user)throw Error('Login operator dahulu di Tetapan');
+const folder=data.user.id+'/';
+if(!p.path||!p.path.startsWith(folder)){
+const path=folder+p.id+'.jpg';
+status('Sedang upload...');
 const result=await sb.storage.from(BUCKET).upload(
-path,record.blob,{
-contentType:'image/jpeg',
-upsert:false
-});
-if(result.error)throw result.error;
-record.path=path;
-try{await store(record);}catch(e){}
+path,p.blob,{contentType:'image/jpeg',upsert:false});
+if(result.error){
+const existing=await sb.storage.from(BUCKET)
+.createSignedUrl(path,86400);
+if(existing.error)throw result.error;
 }
-
-const signed=await sb.storage.from(BUCKET)
-.createSignedUrl(record.path,86400);
-if(signed.error)throw signed.error;
-
-const link=signed.data.signedUrl;
-$('photoLink').href=link;
+p.path=path;
+try{await write('photos','put',p);}catch(e){}
+}
+const {data:signed,error:err}=await sb.storage
+.from(BUCKET).createSignedUrl(p.path,86400);
+if(err)throw err;
+$('photoLink').href=signed.signedUrl;
 $('qr').replaceChildren();
 $('qrBox').hidden=false;
-
 if(window.QRCode){
-try{
 new QRCode($('qr'),{
-text:link,
-width:280,
-height:280,
+text:signed.signedUrl,width:260,height:260,
 correctLevel:QRCode.CorrectLevel.M
 });
-status('Upload berjaya. QR Code sedia.');
-}catch(e){
-status('QR gagal dijana. Gunakan link gambar.');
-}
-}else{
-status('QR library tidak tersedia. Gunakan link gambar.');
-}
+status('QR Code sedia');
+}else status('Gunakan link gambar. QR library gagal dimuatkan.');
 $('qrBox').scrollIntoView({behavior:'smooth'});
 }catch(e){
-status('Upload / QR gagal: '+e.message+
-'. Gambar masih boleh disimpan.');
-}finally{
-uploading=false;
-$('uploadBtn').disabled=false;
-$('shoot').disabled=busy;
+status('Upload / QR gagal: '+e.message+'. Gambar masih boleh disimpan.');
+}finally{uploading=false;}
 }
-}
-
-initGallery();
+init();
 </script>
 </body>
 </html>
